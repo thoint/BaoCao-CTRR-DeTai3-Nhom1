@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mô phỏng lộ trình xe quét rác (Euler – Hierholzer)</title>
+<style>
+:root{--bg:#F4F1EA;--card:#FFFFFF;--fg:#1B2A41;--muted:#5B6678;--line:#C9C3B3;--acc:#E08A00;--red:#D62728;--node:#2E5597;--ring:#D9D3C5;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12192B;--card:#1E3158;--fg:#F4F1EA;--muted:#AEB7C6;--line:#4A5878;--acc:#F2A33A;--red:#FF6B6B;--node:#3A6BB5;--ring:#2F4780;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12192B;--card:#1E3158;--fg:#F4F1EA;--muted:#AEB7C6;--line:#4A5878;--acc:#F2A33A;--red:#FF6B6B;--node:#3A6BB5;--ring:#2F4780;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45}
+.top{padding:16px 20px 4px}.top h1{margin:0;font-size:22px}.top p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 20px}
+.bar label{font-size:14px;color:var(--muted)}
+select,button{font:inherit;font-size:15px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--ring);background:var(--card);color:var(--fg);cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#1B2A41;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+.wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:16px;padding:8px 20px 24px}
+@media(max-width:860px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--card);border:1.5px solid var(--ring);border-radius:16px;padding:14px}
+svg{width:100%;height:auto;display:block}
+.eb{stroke:var(--line);stroke-width:5;stroke-linecap:round}
+.ed{stroke:var(--red);stroke-width:4;stroke-dasharray:7 6;opacity:.35;stroke-linecap:round}
+.eb.q{stroke:var(--acc);stroke-width:7}.ed.r{opacity:1;stroke-dasharray:none;stroke-width:5}
+.cur{stroke-width:11!important}
+.w{font-size:13px;fill:var(--muted);paint-order:stroke;stroke:var(--card);stroke-width:4px;text-anchor:middle}
+.n{cursor:pointer}.n circle{fill:var(--node);stroke:var(--card);stroke-width:3}.n.odd circle{fill:var(--red)}
+.n text{fill:#fff;font-weight:700;font-size:18px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.ring{fill:none;stroke:var(--acc);stroke-width:5;display:none}.sel .ring{display:block}
+#truck{transition:transform .55s ease}
+.msg{font-size:16px;min-height:72px}.msg b{color:var(--acc)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.stats div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--muted)}
+.stats b{display:block;font-size:18px;color:var(--fg)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;max-height:150px;overflow:auto;margin-top:6px}
+.chip{border:1px solid var(--ring);border-radius:8px;padding:2px 7px;font-size:13px;cursor:pointer;background:var(--bg)}
+.chip.done{background:var(--acc);color:#1B2A41;border-color:var(--acc)}.chip.now{outline:2px solid var(--fg)}.chip.re{background:var(--red);color:#fff;border-color:var(--red)}
+details{margin-top:8px;font-size:13px}summary{cursor:pointer;color:var(--muted)}
+.legend{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:4px}
+h2{font-size:15px;margin:12px 0 4px}
+</style></head><body>
+<div class="top"><h1>Mô phỏng lộ trình xe quét rác</h1><p>Chọn kịch bản, bấm vào một giao lộ làm điểm xuất phát, rồi cho xe chạy từng bước theo thuật toán Hierholzer.</p></div>
+<div class="bar">
+<label>Kịch bản <select id="sc"><option value="A">A – 2 đỉnh lẻ (đường đi Euler)</option><option value="B">B – 4 đỉnh lẻ</option><option value="C">C – 6 đỉnh lẻ</option></select></label>
+<label>Xuất phát <select id="st"></select></label>
+<button id="back">◀ Bước trước</button><button id="play" class="p">▶ Chạy</button><button id="next">Bước sau ▶</button><button id="reset">↺ Đặt lại</button>
+<label>Tốc độ <select id="sp"><option value="1400">Chậm</option><option value="800" selected>Vừa</option><option value="350">Nhanh</option></select></label>
+</div>
+<div class="wrap">
+<div class="card"><svg id="g" viewBox="0 0 780 610" role="img" aria-label="Đồ thị mạng đường 20 giao lộ"></svg>
+<div class="legend"><span><i style="background:var(--node)"></i>Đỉnh bậc chẵn</span><span><i style="background:var(--red)"></i>Đỉnh bậc lẻ</span><span><i style="background:var(--acc)"></i>Đoạn đã quét</span><span><i style="background:var(--red);opacity:.6"></i>Đoạn phải đi lại (nét đứt)</span></div></div>
+<div class="card"><div class="msg" id="msg"></div>
+<div class="stats"><div>Bước<b id="s1">0/0</b></div><div>Đã đi<b id="s2">0 km</b></div><div>Tổng mạng (lý tưởng)<b id="s3">0 km</b></div><div>Đi lại thêm (toàn lộ trình)<b id="s4">0 km</b></div></div>
+<h2>Lộ trình (bấm vào một đỉnh để nhảy tới bước đó)</h2><div class="chips" id="chips"></div>
+<div id="match"></div></div></div>
+<script>
+const D={"edges": {"A": [[1, 6, 4.2], [1, 7, 2.2], [2, 3, 1.2], [2, 7, 4.1], [3, 4, 1.2], [3, 8, 2.9], [3, 9, 2.1], [4, 5, 1.0], [4, 10, 3.8], [5, 10, 3.0], [6, 12, 1.3], [8, 13, 1.1], [9, 10, 2.1], [9, 14, 3.1], [9, 15, 4.3], [10, 15, 2.5], [11, 12, 2.2], [11, 16, 3.3], [12, 13, 3.4], [12, 17, 3.7], [12, 18, 4.4], [14, 15, 1.4], [15, 20, 3.0], [16, 17, 1.6], [18, 19, 3.3], [19, 20, 2.3]], "B": [[1, 2, 1.7], [1, 6, 3.1], [1, 7, 2.5], [2, 7, 0.9], [3, 9, 1.3], [4, 5, 2.2], [4, 9, 1.0], [5, 10, 4.2], [6, 11, 4.3], [7, 8, 3.4], [7, 12, 2.8], [8, 14, 2.0], [9, 14, 3.7], [9, 15, 4.3], [10, 15, 3.7], [11, 16, 3.6], [12, 13, 3.2], [12, 17, 2.1], [12, 18, 2.6], [13, 14, 2.4], [13, 18, 2.8], [13, 19, 4.4], [14, 20, 3.1], [15, 20, 3.9], [16, 17, 0.9], [19, 20, 3.6]], "C": [[1, 2, 1.9], [1, 7, 1.1], [2, 3, 1.1], [3, 4, 2.2], [3, 9, 1.4], [4, 5, 1.7], [4, 9, 3.4], [4, 10, 4.4], [5, 10, 1.9], [6, 7, 1.4], [6, 11, 1.3], [7, 12, 0.9], [7, 13, 2.6], [8, 13, 3.9], [8, 14, 3.8], [9, 14, 2.0], [9, 15, 3.7], [10, 15, 1.1], [11, 12, 2.1], [11, 16, 2.3], [11, 17, 2.2], [13, 18, 0.8], [13, 19, 4.2], [14, 20, 2.3], [15, 20, 3.3], [16, 17, 1.2]]}};
+const V=Array.from({length:20},(_,i)=>i+1), $=id=>document.getElementById(id);
+const P=id=>({x:90+((id-1)%5)*150,y:70+Math.floor((id-1)/5)*150});
+const K=(a,b)=>Math.min(a,b)+"-"+Math.max(a,b), f1=x=>(Math.round(x*10)/10).toString().replace(".",",");
+let scen="A",start=1,plan=null,step=0,timer=null;
+function hier(E,s){const adj={};V.forEach(v=>adj[v]=[]);E.forEach(([u,v],i)=>{adj[u].push([v,i]);adj[v].push([u,i])});
+const used=Array(E.length).fill(false),ptr={};V.forEach(v=>ptr[v]=0);const st=[[s,-1]],cv=[];
+while(st.length){const [v,via]=st[st.length-1];while(ptr[v]<adj[v].length&&used[adj[v][ptr[v]][1]])ptr[v]++;
+if(ptr[v]===adj[v].length){st.pop();cv.push(v)}else{const [w,id]=adj[v][ptr[v]];used[id]=true;st.push([w,id])}}
+return cv.reverse()}
+function matchings(a){if(!a.length)return[[]];const out=[],x=a[0];for(let i=1;i<a.length;i++){const rest=a.slice(1,i).concat(a.slice(i+1));matchings(rest).forEach(m=>out.push([[x,a[i]]].concat(m)))}return out}
+function mkPlan(){const E=D.edges[scen],W={},deg={};V.forEach(v=>deg[v]=0);
+E.forEach(([u,v,w])=>{W[K(u,v)]=w;deg[u]++;deg[v]++});
+const odd=V.filter(v=>deg[v]%2),total=E.reduce((s,e)=>s+e[2],0),p={E,W,odd,total,dup:[],opts:null,route:[],err:""};
+if(odd.length===2&&!odd.includes(start)){p.err=`Từ đỉnh <b>${start}</b> <b>không có</b> đường đi Euler. Với đúng 2 đỉnh bậc lẻ, xe <b>bắt buộc xuất phát tại một đỉnh lẻ</b> (đỉnh ${odd[0]} hoặc ${odd[1]}) và kết thúc ở đỉnh lẻ còn lại. Hãy chọn một trong hai đỉnh đỏ.`;return p}
+let all=E.slice();
+if(odd.length>2){const d={},nx={};V.forEach(i=>{d[i]={};nx[i]={};V.forEach(j=>{d[i][j]=i===j?0:1e9;nx[i][j]=null})});
+E.forEach(([u,v,w])=>{d[u][v]=d[v][u]=w;nx[u][v]=v;nx[v][u]=u});
+V.forEach(k=>V.forEach(i=>V.forEach(j=>{if(d[i][k]+d[k][j]<d[i][j]-1e-9){d[i][j]=d[i][k]+d[k][j];nx[i][j]=nx[i][k]}})));
+p.opts=matchings(odd).map(m=>({m,c:m.reduce((s,[a,b])=>s+d[a][b],0)})).sort((a,b)=>a.c-b.c);
+p.opts[0].m.forEach(([a,b])=>{let u=a;while(u!==b){const v=nx[u][b];p.dup.push([u,v,W[K(u,v)]]);u=v}});all=E.concat(p.dup)}
+p.route=hier(all,start);p.kinds=[];const seen={};
+for(let i=0;i<p.route.length-1;i++){const k=K(p.route[i],p.route[i+1]);seen[k]=(seen[k]||0)+1;p.kinds.push(seen[k]>1?"r":"q")}
+p.extra=p.dup.reduce((s,e)=>s+e[2],0);return p}
+function draw(){const g=$("g");let h="";const dk=new Set(plan.dup.map(e=>K(e[0],e[1])));
+plan.E.forEach(([u,v])=>{const a=P(u),b=P(v),k=K(u,v);h+=`<line class="eb" id="m${k}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+if(dk.has(k)){const L=Math.hypot(b.x-a.x,b.y-a.y),ox=-(b.y-a.y)/L*9,oy=(b.x-a.x)/L*9;h+=`<line class="ed" id="d${k}" x1="${a.x+ox}" y1="${a.y+oy}" x2="${b.x+ox}" y2="${b.y+oy}"/>`}});
+plan.E.forEach(([u,v,w])=>{const a=P(u),b=P(v);h+=`<text class="w" x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-8}">${f1(w)}</text>`});
+V.forEach(v=>{const p=P(v);h+=`<g class="n${plan.odd.includes(v)?" odd":""}${v===start?" sel":""}" data-v="${v}"><circle cx="${p.x}" cy="${p.y}" r="26"/><circle class="ring" cx="${p.x}" cy="${p.y}" r="35"/><text x="${p.x}" y="${p.y}">${v}</text></g>`});
+h+=`<g id="truck"><circle r="11" fill="var(--acc)" stroke="var(--fg)" stroke-width="3"/></g>`;g.innerHTML=h;
+g.querySelectorAll(".n").forEach(n=>n.onclick=()=>{start=+n.dataset.v;$("st").value=start;rebuild()})}
+function upd(){const r=plan.route,N=Math.max(r.length-1,0);document.querySelectorAll(".eb").forEach(e=>e.classList.remove("q","cur"));document.querySelectorAll(".ed").forEach(e=>e.classList.remove("r","cur"));
+let walked=0;for(let i=0;i<step;i++){const a=r[i],b=r[i+1],k=K(a,b),m=plan.kinds[i],el=$((m==="q"?"m":"d")+k);if(el){el.classList.add(m==="q"?"q":"r");if(i===step-1)el.classList.add("cur")}walked+=plan.W[k]}
+const cur=r.length?r[step]:start,p=P(cur);$("truck").style.transform=`translate(${p.x}px,${p.y}px)`;
+$("s1").textContent=`${step}/${N}`;$("s2").textContent=f1(walked)+" km";$("s3").textContent=f1(plan.total)+" km";$("s4").textContent=f1(plan.extra)+" km"+(plan.extra?` (${f1(100*plan.extra/plan.total)} %)`:"");
+let t;if(plan.err)t=plan.err;else if(step===0)t=`Xe xuất phát tại đỉnh <b>${start}</b>. Bấm <b>Chạy</b> hoặc <b>Bước sau</b>.`;
+else{const a=r[step-1],b=r[step],k=K(a,b);t=`Bước <b>${step}</b>: đi <b>${a} → ${b}</b> (${f1(plan.W[k])} km) – ${plan.kinds[step-1]==="q"?"quét đoạn này lần đầu":"<b>đi lại</b> đoạn đã quét"}.`;
+if(step===N)t+=` <br><b>Hoàn tất</b>: quãng đường thực tế ${f1(walked)} km, tổng mạng ${f1(plan.total)} km.`}
+$("msg").innerHTML=t;
+$("chips").innerHTML=r.map((v,i)=>`<span class="chip${i<=step?(i>0&&plan.kinds[i-1]==="r"?" re":" done"):""}${i===step?" now":""}" data-i="${i}">${v}</span>`).join("");
+$("chips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{stop();step=+c.dataset.i;upd()});
+$("back").disabled=step===0||!!plan.err;$("next").disabled=step>=N;$("play").disabled=!!plan.err||step>=N;}
+function stop(){if(timer){clearInterval(timer);timer=null}$("play").textContent="▶ Chạy"}
+function rebuild(){stop();step=0;plan=mkPlan();draw();
+const k=plan.odd.length,kind=k===0?"Chu trình Euler (mọi đỉnh bậc chẵn)":k===2?"Đường đi Euler (đúng 2 đỉnh bậc lẻ)":`${k} đỉnh bậc lẻ: không có Euler, phải nhân đôi một số cạnh (người đưa thư Trung Hoa)`;
+let m=`<h2>Kết luận theo định lý Euler</h2><div>${kind}. Đỉnh bậc lẻ: ${plan.odd.length?plan.odd.join(", "):"không có"}.</div>`;
+if(plan.opts)m+=`<details><summary>${plan.opts.length} cách ghép cặp đỉnh lẻ (tối ưu: ${plan.opts[0].m.map(p=>"("+p+")").join(" ")} = ${f1(plan.opts[0].c)} km)</summary>${plan.opts.map((o,i)=>`<div>${i+1}. ${o.m.map(p=>"("+p+")").join(" ")} – ${f1(o.c)} km${i===0?" ✔":""}</div>`).join("")}</details>`;
+$("match").innerHTML=m;upd()}
+function go(d){if(plan.err)return;const N=plan.route.length-1;step=Math.min(Math.max(step+d,0),N);upd();if(step>=N)stop()}
+$("st").innerHTML=V.map(v=>`<option value="${v}">Đỉnh ${v}</option>`).join("");
+$("sc").onchange=e=>{scen=e.target.value;rebuild()};$("st").onchange=e=>{start=+e.target.value;rebuild()};
+$("next").onclick=()=>{stop();go(1)};$("back").onclick=()=>{stop();go(-1)};$("reset").onclick=()=>{stop();step=0;upd()};
+$("play").onclick=()=>{if(timer){stop();return}if(step>=plan.route.length-1)step=0;$("play").textContent="⏸ Dừng";go(1);timer=setInterval(()=>go(1),+$("sp").value)};
+$("sp").onchange=()=>{if(timer){stop();$("play").click()}};
+rebuild();
+</script></body></html>
